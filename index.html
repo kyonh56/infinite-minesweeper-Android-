@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Infinite Minesweeper</title>
+<meta name="claude:search" content="An endless Minesweeper game on an infinite grid of 16 by 16 sectors, styled like the classic Windows 98 Minesweeper with a gray window, blue title bar, red LED counters and a smiley button. Drag to pan, pinch to zoom, tap to dig, long-press to flag. Hitting a mine locks that sector for one minute, then it regenerates. No ads or coins.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000080">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--f:Tahoma,"MS Sans Serif",Arial,sans-serif}
+html,body{height:100%;margin:0;background:#008080;font-family:var(--f);font-size:14px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;color:#000}
+#win{position:fixed;inset:0;display:flex;flex-direction:column;background:#c0c0c0;padding:2px;padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:calc(2px + env(safe-area-inset-bottom,0px));border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080}
+.title{display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:bold;padding:3px 4px;font-size:15px}
+.title span{flex:1}
+.tb{width:20px;height:18px;font-size:11px;line-height:14px;text-align:center;background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;box-sizing:border-box;font-weight:bold}
+.menu{display:flex;gap:2px;padding:2px 0}
+.menu b{font-weight:normal;padding:4px 10px}
+.menu b:active{background:#000080;color:#fff}
+.raised{border:3px solid;border-color:#fff #808080 #808080 #fff;box-sizing:border-box}
+.sunk{border:3px solid;border-color:#808080 #fff #fff #808080;box-sizing:border-box}
+.panel{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;margin:2px 4px 6px;background:#c0c0c0}
+.led{background:#000;color:#f00;font:bold 30px/34px "Courier New",monospace;padding:0 4px;letter-spacing:2px;border:2px solid;border-color:#808080 #fff #fff #808080;min-width:62px;text-align:center}
+.btn{background:#c0c0c0;border:3px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080;font:14px var(--f);color:#000;padding:6px 12px;box-sizing:border-box}
+.btn:active,.btn.on{border-color:#404040 #fff #fff #404040;box-shadow:inset 1px 1px #808080;padding:7px 11px 5px 13px}
+#face{width:46px;height:46px;font-size:26px;padding:0;line-height:1}
+#field{flex:1;min-height:0;position:relative;margin:0 4px;background:#c0c0c0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{display:flex;gap:8px;align-items:center;padding:6px 4px 2px}
+.stat{flex:1;text-align:right;padding:4px 8px}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:340px;background:#c0c0c0;border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080;padding:2px}
+#hint .body{padding:14px;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<div id="win">
+ <div class="title"><span>Infinite Minesweeper</span><div class="tb">_</div><div class="tb">□</div><div class="tb">✕</div></div>
+ <div class="menu"><b id="mNew">Game</b><b id="mHelp">Help</b></div>
+ <div class="panel sunk"><div class="led" id="stat">000</div><button class="btn raised" id="face">🙂</button><div class="led" id="tmr">000</div></div>
+ <div id="field" class="sunk"><canvas id="c"></canvas></div>
+ <div class="tools"><button class="btn on" id="bDig">⛏ Dig</button><button class="btn" id="bFlag">🚩 Flag</button><div class="stat sunk" id="pos">0, 0</div></div>
+</div>
+<div id="hint"><div class="title"><span>Infinite Minesweeper</span></div><div class="body">Drag to pan · pinch to zoom<br>Tap to dig · long-press to flag<br>Smiley = back to start<br>Hit a mine and that sector locks for 1 minute, then regenerates.<br><br>Left counter: sectors cleared<br>Right counter: seconds until a locked sector resets<br><br><button class="btn" id="ok">OK</button></div></div>
+<script>
+(function(){
+var S=16,D=0.2,LOCK=60000,KEY="infmine-v1";
+var cv=document.getElementById("c"),fld=document.getElementById("field"),ctx=cv.getContext("2d"),W=0,H=0,dpr=1;
+var rev=new Set(),flags=new Set(),secs=new Map();
+var cam={x:0.5,y:0.5},zoom=1,mode="dig",dirty=false,solvedCount=0;
+function k(x,y){return x+","+y}
+function fl(a){return Math.floor(a/S)}
+function sec(sx,sy,make){var kk=sx+","+sy,s=secs.get(kk);if(!s&&make){s={g:0,lock:0,solved:false};secs.set(kk,s)}return s}
+function hash(x,y,g){var h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(g,1597334677)+1013904223|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296}
+function ring(x,y){var lx=x-fl(x)*S,ly=y-fl(y)*S;return lx==0||ly==0||lx==S-1||ly==S-1}
+function mine(x,y){
+ if(Math.abs(x)<=2&&Math.abs(y)<=2)return false;
+ var g=0;if(!ring(x,y)){var s=sec(fl(x),fl(y));g=s?s.g:0}
+ return hash(x,y,g)<D}
+function num(x,y){var n=0;for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if((i||j)&&mine(x+i,y+j))n++;return n}
+function locked(x,y){var s=sec(fl(x),fl(y));return s&&s.lock>0}
+function secEmpty(sx,sy){for(var i=0;i<S;i++)for(var j=0;j<S;j++)if(rev.has(k(sx*S+i,sy*S+j)))return false;return true}
+function failSector(x,y){var s=sec(fl(x),fl(y),true);s.lock=Date.now()+LOCK;s.solved=false;rev.add(k(x,y));dirty=true;if(navigator.vibrate)try{navigator.vibrate(200)}catch(e){}}
+function checkSolved(sx,sy){
+ var s=sec(sx,sy);if(!s||s.lock||s.solved)return;
+ for(var i=0;i<S;i++)for(var j=0;j<S;j++){var x=sx*S+i,y=sy*S+j;if(!mine(x,y)&&!rev.has(k(x,y)))return}
+ s.solved=true;solvedCount++}
+function dig(x,y){
+ var kk=k(x,y);if(rev.has(kk)||flags.has(kk)||locked(x,y))return;
+ var sx=fl(x),sy=fl(y),s=sec(sx,sy,true);
+ if(mine(x,y)&&secEmpty(sx,sy)){for(var t=0;t<300;t++){s.g++;if(!mine(x,y)&&(num(x,y)==0||t>200))break}}
+ var st=[[x,y]],cnt=0,touched={};
+ while(st.length&&cnt<30000){
+  var p=st.pop(),px=p[0],py=p[1],pk=k(px,py);
+  if(rev.has(pk)||flags.has(pk)||locked(px,py))continue;
+  if(mine(px,py)){failSector(px,py);continue}
+  rev.add(pk);cnt++;touched[fl(px)+","+fl(py)]=[fl(px),fl(py)];
+  if(num(px,py)==0)for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if(i||j)st.push([px+i,py+j])}
+ for(var tk in touched)checkSolved(touched[tk][0],touched[tk][1]);
+ dirty=true}
+function chord(x,y){
+ var n=num(x,y),f=0,i,j;
+ for(i=-1;i<=1;i++)for(j=-1;j<=1;j++)if((i||j)&&flags.has(k(x+i,y+j)))f++;
+ if(f!=n)return;
+ for(i=-1;i<=1;i++)for(j=-1;j<=1;j++)if(i||j)dig(x+i,y+j)}
+function flag(x,y){var kk=k(x,y);if(rev.has(kk)||locked(x,y))return;if(flags.has(kk))flags.delete(kk);else flags.add(kk);dirty=true}
+function act(x,y,a){
+ if(locked(x,y))return;
+ if(a=="flag")flag(x,y);
+ else if(rev.has(k(x,y))){if(num(x,y)>0)chord(x,y)}
+ else dig(x,y)}
+function expire(){
+ var now=Date.now();
+ secs.forEach(function(s,kk){
+  if(s.lock&&now>=s.lock){
+   var p=kk.split(","),sx=+p[0],sy=+p[1];
+   for(var i=0;i<S;i++)for(var j=0;j<S;j++){var c=k(sx*S+i,sy*S+j);rev.delete(c);flags.delete(c)}
+   s.g++;s.lock=0;s.solved=false;dirty=true}})}
+var NC=["","#0000ff","#008000","#ff0000","#000080","#800000","#008080","#000000","#808080"];
+function drawMine(cx,cy,r){
+ ctx.strokeStyle="#000";ctx.lineWidth=Math.max(1,r/3);
+ ctx.beginPath();ctx.moveTo(cx-r*1.4,cy);ctx.lineTo(cx+r*1.4,cy);ctx.moveTo(cx,cy-r*1.4);ctx.lineTo(cx,cy+r*1.4);
+ ctx.moveTo(cx-r,cy-r);ctx.lineTo(cx+r,cy+r);ctx.moveTo(cx-r,cy+r);ctx.lineTo(cx+r,cy-r);ctx.stroke();
+ ctx.fillStyle="#000";ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.fillRect(cx-r*0.5,cy-r*0.5,Math.max(1,r*0.4),Math.max(1,r*0.4))}
+function drawFlag(sx,sy,cs){
+ ctx.fillStyle="#f00";ctx.beginPath();ctx.moveTo(sx+cs*.52,sy+cs*.2);ctx.lineTo(sx+cs*.52,sy+cs*.52);ctx.lineTo(sx+cs*.24,sy+cs*.36);ctx.fill();
+ ctx.fillStyle="#000";ctx.fillRect(sx+cs*.5,sy+cs*.5,cs*.06,cs*.2);ctx.fillRect(sx+cs*.3,sy+cs*.7,cs*.4,cs*.08);ctx.fillRect(sx+cs*.2,sy+cs*.76,cs*.6,cs*.07)}
+var lastFace="",lastStat="",lastTmr="";
+function draw(){
+ expire();
+ var cs=26*zoom,now=Date.now();
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#c0c0c0";ctx.fillRect(0,0,W,H);
+ var x0=Math.floor(cam.x-W/2/cs)-1,x1=Math.ceil(cam.x+W/2/cs)+1,y0=Math.floor(cam.y-H/2/cs)-1,y1=Math.ceil(cam.y+H/2/cs)+1;
+ ctx.font="bold "+Math.floor(cs*0.7)+"px Arial,Tahoma,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ var g=cs>9?1:0,bw=cs>9?Math.max(1,Math.round(cs/10)):0;
+ for(var y=y0;y<=y1;y++)for(var x=x0;x<=x1;x++){
+  var sx=(x-cam.x)*cs+W/2,sy=(y-cam.y)*cs+H/2,kk=k(x,y),s=sec(fl(x),fl(y)),lk=s&&s.lock>0;
+  var r=rev.has(kk),fg=flags.has(kk),m=lk&&mine(x,y)&&!fg;
+  if(r||m){
+   ctx.fillStyle="#808080";ctx.fillRect(sx,sy,cs,cs);
+   ctx.fillStyle=(m&&r)?"#f00":"#c0c0c0";ctx.fillRect(sx+g,sy+g,cs-g,cs-g);
+   if(m&&cs>7)drawMine(sx+cs/2,sy+cs/2,cs*0.24);
+   else if(r&&cs>11){var n=num(x,y);if(n){ctx.fillStyle=NC[n];ctx.fillText(n,sx+cs/2,sy+cs/2+1)}}}
+  else{
+   ctx.fillStyle="#c0c0c0";ctx.fillRect(sx,sy,cs,cs);
+   if(bw){ctx.fillStyle="#fff";ctx.fillRect(sx,sy,cs,bw);ctx.fillRect(sx,sy,bw,cs);
+    ctx.fillStyle="#808080";ctx.fillRect(sx,sy+cs-bw,cs,bw);ctx.fillRect(sx+cs-bw,sy,bw,cs)}
+   else{ctx.fillStyle="#fff";ctx.fillRect(sx,sy,cs-1,cs-1)}
+   if(fg&&cs>7)drawFlag(sx,sy,cs)}}
+ var a0=fl(x0),a1=fl(x1),b0=fl(y0),b1=fl(y1);
+ ctx.strokeStyle="#000080";ctx.lineWidth=2;
+ for(var by=b0;by<=b1+1;by++){var yy=(by*S-cam.y)*cs+H/2;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke()}
+ for(var bx=a0;bx<=a1+1;bx++){var xx=(bx*S-cam.x)*cs+W/2;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,H);ctx.stroke()}
+ var minLeft=0,anyLock=false;
+ secs.forEach(function(s,kk){
+  if(!s.lock&&!s.solved)return;
+  var left=Math.ceil((s.lock-now)/1000);
+  if(s.lock){anyLock=true;if(!minLeft||left<minLeft)minLeft=left}
+  var p=kk.split(","),px=(+p[0]*S-cam.x)*cs+W/2,py=(+p[1]*S-cam.y)*cs+H/2,sz=S*cs;
+  if(px>W||py>H||px+sz<0||py+sz<0)return;
+  if(s.lock){ctx.fillStyle="rgba(255,0,0,.18)";ctx.fillRect(px,py,sz,sz);
+   var fs=Math.max(16,Math.min(52,sz/6));ctx.font="bold "+fs+"px Arial,sans-serif";
+   ctx.lineWidth=4;ctx.strokeStyle="#000";ctx.strokeText(left+"s",px+sz/2,py+sz/2);ctx.fillStyle="#f00";ctx.fillText(left+"s",px+sz/2,py+sz/2)}
+  else{ctx.fillStyle="rgba(0,128,0,.12)";ctx.fillRect(px,py,sz,sz)}});
+ var f=anyLock?"😵":"🙂";if(f!=lastFace){document.getElementById("face").textContent=f;lastFace=f}
+ var st=("00"+Math.min(999,solvedCount)).slice(-3);if(st!=lastStat){document.getElementById("stat").textContent=st;lastStat=st}
+ var tm=("00"+Math.min(999,Math.max(0,minLeft))).slice(-3);if(tm!=lastTmr){document.getElementById("tmr").textContent=tm;lastTmr=tm}
+ document.getElementById("pos").textContent=Math.floor(cam.x)+", "+Math.floor(cam.y);
+ if(dirty)save();
+ requestAnimationFrame(draw)}
+var lastSave=0;
+function save(){
+ var n=Date.now();if(n-lastSave<2000)return;lastSave=n;dirty=false;
+ try{var sa=[];secs.forEach(function(s,kk){sa.push([kk,s.g,s.lock,s.solved?1:0])});
+  localStorage.setItem(KEY,JSON.stringify({sa:sa,rev:Array.from(rev),fl:Array.from(flags),cam:cam,zoom:zoom,sc:solvedCount}))}catch(e){}}
+function load(){
+ try{var d=JSON.parse(localStorage.getItem(KEY)||"null");if(!d)return;
+  d.sa.forEach(function(a){secs.set(a[0],{g:a[1],lock:a[2],solved:!!a[3]})});
+  rev=new Set(d.rev);flags=new Set(d.fl);cam=d.cam;zoom=d.zoom;solvedCount=d.sc||0}catch(e){}}
+function resize(){dpr=window.devicePixelRatio||1;W=fld.clientWidth;H=fld.clientHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener("resize",resize);
+var ptrs=new Map(),moved=false,pinched=false,pd=0;
+cv.addEventListener("contextmenu",function(e){e.preventDefault()});
+cv.addEventListener("pointerdown",function(e){
+ cv.setPointerCapture(e.pointerId);
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:Date.now(),btn:e.button});
+ if(ptrs.size==1){moved=false;pinched=false}
+ if(ptrs.size==2){pinched=true;var a=Array.from(ptrs.values());pd=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
+cv.addEventListener("pointermove",function(e){
+ var p=ptrs.get(e.pointerId);if(!p)return;
+ var cs=26*zoom;
+ if(ptrs.size==1){
+  if(!moved&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>8)moved=true;
+  if(moved){cam.x-=(e.clientX-p.x)/cs;cam.y-=(e.clientY-p.y)/cs;dirty=true}}
+ p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size==2){var a=Array.from(ptrs.values()),d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+  if(pd>0){zoom=Math.max(0.4,Math.min(3,zoom*d/pd));dirty=true}pd=d}});
+function up(e){
+ var p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
+ if(!p||moved||pinched||e.type=="pointercancel")return;
+ var rc=cv.getBoundingClientRect(),cs=26*zoom,x=Math.floor((p.sx-rc.left-W/2)/cs+cam.x),y=Math.floor((p.sy-rc.top-H/2)/cs+cam.y);
+ var long=Date.now()-p.t>400||p.btn==2;
+ var a=long?(mode=="dig"?"flag":"dig"):mode;
+ if(long&&navigator.vibrate)try{navigator.vibrate(30)}catch(er){}
+ act(x,y,a)}
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",function(e){e.preventDefault();zoom=Math.max(0.4,Math.min(3,zoom*(e.deltaY<0?1.1:0.9)));dirty=true},{passive:false});
+var bD=document.getElementById("bDig"),bF=document.getElementById("bFlag");
+function setMode(m){mode=m;bD.className="btn"+(m=="dig"?" on":"");bF.className="btn"+(m=="flag"?" on":"")}
+bD.onclick=function(){setMode("dig")};bF.onclick=function(){setMode("flag")};
+document.getElementById("face").onclick=function(){cam={x:0.5,y:0.5};dirty=true};
+var mn=document.getElementById("mNew"),armed=0;
+mn.onclick=function(){
+ if(!armed){armed=1;mn.textContent="Really?";setTimeout(function(){armed=0;mn.textContent="Game"},2500);return}
+ rev.clear();flags.clear();secs.clear();solvedCount=0;cam={x:0.5,y:0.5};zoom=1;armed=0;mn.textContent="Game";lastSave=0;dirty=true;save()};
+var hint=document.getElementById("hint");
+document.getElementById("ok").onclick=function(){hint.style.display="none"};
+document.getElementById("mHelp").onclick=function(){hint.style.display="block"};
+load();resize();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
