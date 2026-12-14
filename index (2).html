@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="classic">
+<head>
+<meta charset="utf-8">
+<title>Infinite Minesweeper</title>
+<meta name="claude:search" content="An endless Minesweeper game on an infinite grid of 8 by 8 sectors, styled like the classic Windows 98 Minesweeper with a gray window, blue title bar, red LED counters and a smiley button, plus a dark theme and a hideable HUD. Drag to pan, pinch or two-finger drag to zoom and move, tap to dig, long-press to flag. Hitting a mine locks that sector for one minute, then its uncleared cells get a new mine layout. No ads or coins.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000080">
+<style>
+:root{box-sizing:border-box;--f:Tahoma,"MS Sans Serif",Arial,sans-serif;--desk:#008080;--face:#c0c0c0;--hi:#fff;--lo:#808080;--dk:#404040;--txt:#000;--t1:#000080;--t2:#1084d0}
+[data-theme=dark]{--desk:#000;--face:#2b2b2b;--hi:#4d4d4d;--lo:#141414;--dk:#0a0a0a;--txt:#e6e6e6;--t1:#10102a;--t2:#3a4a8a;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--desk);font-family:var(--f);font-size:14px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;color:var(--txt)}
+#win{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--face);padding:2px;padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:calc(2px + env(safe-area-inset-bottom,0px));border:2px solid;border-color:var(--hi) #000 #000 var(--hi)}
+#win.nohud .title,#win.nohud .menu{display:none}
+.title{display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,var(--t1),var(--t2));color:#fff;font-weight:bold;padding:3px 4px;font-size:15px}
+.title span{flex:1}
+.tb{width:20px;height:18px;font-size:11px;line-height:14px;text-align:center;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-sizing:border-box;font-weight:bold}
+.menu{display:flex;gap:2px;padding:2px 0}
+.menu b{font-weight:normal;padding:4px 10px}
+.menu b:active{background:var(--t1);color:#fff}
+.raised{border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);box-sizing:border-box}
+.sunk{border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);box-sizing:border-box}
+.panel{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;margin:2px 4px 6px;background:var(--face)}
+.led{background:#000;padding:3px;border:2px solid;border-color:#808080 #fff #fff #808080;line-height:0}.led canvas{width:74px;height:38px;image-rendering:pixelated;display:block}
+.btn{background:var(--face);color:var(--txt);border:3px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo);font:14px var(--f);padding:6px 10px;box-sizing:border-box}
+.btn:active,.btn.on{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px var(--lo);padding:7px 9px 5px 11px}
+#face{width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center}#faceC{width:32px;height:32px;image-rendering:pixelated;display:block}
+#field{flex:1;min-height:0;position:relative;margin:2px 4px 0;background:var(--face)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{display:flex;gap:6px;align-items:center;padding:6px 4px 2px}
+.stat{flex:1;text-align:right;padding:4px 8px;white-space:nowrap}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:340px;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:2px}
+#hint .body{padding:14px;line-height:1.5;text-align:center}
+#set{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:340px;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:2px}
+#set .body{padding:14px;line-height:1.5;text-align:center}
+.row{display:flex;gap:6px;justify-content:center;margin:6px 0 12px;flex-wrap:wrap}
+.sp{width:36px;flex:none}
+#bSet{width:36px;height:36px;padding:0;font-size:18px;line-height:1;flex:none}
+#win.nobar .tools button{display:none}#win.nobar .tools{justify-content:center}#win.nobar .stat{flex:none;min-width:140px;text-align:center}
+[data-theme=infinite]{--desk:#15161a;--face:#2a2c33;--hi:#3b3e48;--lo:#1b1c21;--dk:#14151a;--txt:#e8e9ec;--t1:#1f2026;--t2:#3a3d47;color-scheme:dark}
+#bTown{width:36px;height:36px;padding:0;font-size:22px;line-height:1;flex:none}
+#tp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:320px;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:2px;z-index:5}
+#tp .body{padding:10px;text-align:center}
+#tpList{max-height:240px;overflow-y:auto;touch-action:pan-y;margin:6px 0}
+#tpList .btn{display:flex;justify-content:space-between;width:100%;margin:0 0 4px;text-align:left;gap:8px}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8;display:none;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:6px 12px;font-weight:bold;pointer-events:none;white-space:nowrap}
+#win.nobar.nocoords .tools{display:none}
+#win.nocoords .stat{display:none}
+#win.noframe #field,#win.noframe .panel{border-width:0}
+#set{max-height:88%;overflow-y:auto;touch-action:pan-y}
+.sw{min-width:34px;height:30px;padding:0 6px;border-width:3px}
+#pk{display:none;margin:6px 0 12px}
+#pk canvas{touch-action:none;vertical-align:top;margin:0 4px}
+#tip{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:9;display:none;width:78%;max-width:300px;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:10px;text-align:center;line-height:1.4;pointer-events:none;box-sizing:border-box}
+#tip canvas{width:240px;height:152px;image-rendering:pixelated;display:block;margin:6px auto;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+</style>
+</head>
+<body>
+<div id="win">
+ <div class="title"><span>Infinite Minesweeper</span><div class="tb">_</div><div class="tb">□</div><div class="tb">✕</div></div>
+ <div class="menu"><b id="mNew">Game</b><b id="mHelp">Help</b></div>
+ <div class="panel sunk"><button class="btn raised" id="bSet">⚙</button><div class="led" id="stat"><canvas width="37" height="19"></canvas></div><button class="btn raised" id="face"><canvas id="faceC" width="16" height="16"></canvas></button><div class="led" id="tmr"><canvas width="37" height="19"></canvas></div><button class="btn raised" id="bTown">&#8962;</button></div>
+ <div id="field" class="sunk"><canvas id="c"></canvas></div>
+ <div class="tools"><button class="btn on" id="bDig">⛏ Dig</button><button class="btn" id="bFlag">🚩 Flag</button><div class="stat sunk" id="pos">0, 0</div></div>
+</div>
+<div id="hint"><div class="title"><span>Infinite Minesweeper</span></div><div class="body">Drag to pan · two fingers to zoom and move<br>Tap to dig · long-press to flag<br>⚙ = settings: theme, hide the title bar or bottom bar<br>Smiley = back to start · &#8962; = teleport to places you have discovered<br>Hit a mine and that sector locks for 1 minute. Afterwards only the cells you have not cleared get a new mine layout; your cleared cells stay.<br><br><span style="color:#f00;font-weight:bold">Careful: tapping Game, then Really?, restarts the whole game and erases your progress.</span><br><br>Left counter: sectors cleared<br>Right counter: seconds until a locked sector resets<br><br><button class="btn" id="ok">OK</button></div></div>
+<div id="set" style="display:none"><div class="title"><span>Settings</span></div><div class="body"><b>Time played</b><div class="sunk" id="ptime" style="padding:4px 8px;margin:6px 0 12px;font-size:16px">0:00:00</div><b>World seed</b><div class="sunk" id="seedv" style="padding:4px 8px;margin:6px 0 12px;font-size:16px">0</div><b>Theme</b><div class="row"><button class="btn" id="sClassic">Classic</button><button class="btn" id="sDark">Dark</button><button class="btn" id="sInf">Flat</button></div><b>Tap mode</b><div class="row"><button class="btn" id="sDig">&#9935; Dig</button><button class="btn" id="sFlag">&#128681; Flag</button></div><b>Show</b><div class="row"><button class="btn" id="sHud">Title bar &amp; menu</button><button class="btn" id="sBar">Bottom bar</button><button class="btn" id="sCoords">Coordinates</button><button class="btn" id="sLine">Sector outline</button><button class="btn" id="sMarks">Mark discovered places</button></div><b>Outline colour</b><div class="row"><button class="btn sw" id="cDef">Auto</button><button class="btn sw" id="c1" style="background:#2f6bff"></button><button class="btn sw" id="c2" style="background:#e8445f"></button><button class="btn sw" id="c3" style="background:#2ecc71"></button><button class="btn sw" id="c4" style="background:#ffd23f"></button><button class="btn sw" id="cMore">&#9638;</button></div><div id="pk"><canvas id="pkH" width="24" height="140" style="width:24px;height:140px"></canvas><canvas id="pkS" width="140" height="140" style="width:140px;height:140px"></canvas></div><small>Hold any option to see what it does</small><br><br><button class="btn" id="sOk">OK</button></div></div>
+<div id="tp" style="display:none"><div class="title"><span>Teleport</span></div><div class="body"><div class="row"><button class="btn on" id="tpAll">All</button><button class="btn" id="tpTown">Towns</button><button class="btn" id="tpCity">Cities</button></div><div id="tpList"></div><div class="row"><button class="btn" id="tpClose">Close</button></div></div></div>
+<div id="toast"></div>
+<div id="tip"><b id="tipT"></b><canvas id="tipC" width="120" height="76"></canvas><div id="tipL" style="font-weight:bold"></div><div id="tipD"></div></div>
+<script>
+(function(){
+var S=8,D=0.2,LOCK=60000,KEY="infmine-v3",PKEY="infmine-prefs";
+var cv=document.getElementById("c"),fld=document.getElementById("field"),ctx=cv.getContext("2d"),W=0,H=0,dpr=1;
+var rev=new Set(),flags=new Set(),secs=new Map();
+var cam={x:0.5,y:0.5},zoom=1,mode="dig",dirty=false,solvedCount=0,pt=0,lastTick=0,lastPtSec=-1,seed=0,hasSave=false,marksOn=false,found=new Set();
+var TH={
+ classic:{face:"#c0c0c0",hi:"#fff",lo:"#808080",rev:"#c0c0c0",grid:"#808080",sec:"#000080",mine:"#000",hl:"#fff",pole:"#000",nc:["","#0000ff","#008000","#ff0000","#000080","#800000","#008080","#000000","#808080"]},
+ dark:{face:"#2b2b2b",hi:"#4d4d4d",lo:"#141414",rev:"#1c1c1c",grid:"#323232",sec:"#5f86ff",mine:"#e6e6e6",hl:"#000",pole:"#ddd",nc:["","#5aa0ff","#4ecb71","#ff6b6b","#b184ff","#ff9f43","#2ed3c6","#dddddd","#999999"]},
+ infinite:{face:"#17181c",cell:"#3b3e48",flat:1,hi:"#4a4d58",lo:"#1b1c21",rev:"#202228",grid:"#17181c",sec:"#7a7e8a",mine:"#e6e6e6",hl:"#000",pole:"#cfd2d8",flagc:"#d81b4a",nc:["","#d5d8de","#d5d8de","#d5d8de","#d5d8de","#d5d8de","#d5d8de","#d5d8de","#d5d8de"]}};
+var theme="classic",hudOff=false,barOff=false,lineOff=false,coordsOff=false,frameOff=false,lineColor=null,T=TH.classic;
+function applyPrefs(){
+ T=TH[theme];document.documentElement.setAttribute("data-theme",theme);
+ document.getElementById("win").className=(hudOff?"nohud ":"")+(barOff?"nobar ":"")+(coordsOff?"nocoords":"");
+ var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=theme=="classic"?"#000080":"#10102a";
+ try{localStorage.setItem(PKEY,JSON.stringify({t:theme,h:hudOff,b:barOff,o:lineOff,k:coordsOff,f:frameOff,c:lineColor,mk:marksOn}))}catch(e){}
+ if(W)resize()}
+function k(x,y){return x+","+y}
+function fl(a){return Math.floor(a/S)}
+function sec(sx,sy,make){var kk=sx+","+sy,s=secs.get(kk);if(!s&&make){s={g:0,lock:0,solved:false,fz:null};secs.set(kk,s)}return s}
+function hash(x,y,g){var h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(g,1597334677)+Math.imul(seed,-1640531535)+1013904223|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296}
+function ring(x,y){var lx=x-fl(x)*S,ly=y-fl(y)*S;return lx==0||ly==0||lx==S-1||ly==S-1}
+function mine(x,y){
+ if(Math.abs(x)<=2&&Math.abs(y)<=2)return false;
+ var tw=region(Math.floor(x/RS),Math.floor(y/RS));if(tw&&inTown(tw,x,y))return false;
+ var s=sec(fl(x),fl(y));
+ if(!s)return hash(x,y,0)<D;
+ if(s.fz){var v=s.fz[(y-fl(y)*S)*S+(x-fl(x)*S)];if(v!==undefined)return !!v}
+ return hash(x,y,s.g)<D}
+function freezeSector(sx,sy){
+ var s=sec(sx,sy,true),nf={},i,j,a,b;
+ for(j=0;j<S;j++)for(i=0;i<S;i++){
+  var x=sx*S+i,y=sy*S+j,fr=false;
+  for(b=-1;b<=1&&!fr;b++)for(a=-1;a<=1&&!fr;a++){if(rev.has(k(x+a,y+b))&&!mine(x+a,y+b))fr=true}
+  if(fr)nf[j*S+i]=mine(x,y)?1:0}
+ s.fz=nf}
+function num(x,y){var n=0;for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if((i||j)&&mine(x+i,y+j))n++;return n}
+function locked(x,y){var s=sec(fl(x),fl(y));return s&&s.lock>0}
+function secEmpty(sx,sy){for(var i=0;i<S;i++)for(var j=0;j<S;j++)if(rev.has(k(sx*S+i,sy*S+j)))return false;return true}
+function failSector(x,y){var s=sec(fl(x),fl(y),true);s.lock=Date.now()+LOCK;s.solved=false;rev.add(k(x,y));dirty=true;if(navigator.vibrate)try{navigator.vibrate(200)}catch(e){}}
+function checkSolved(sx,sy){
+ var s=sec(sx,sy);if(!s||s.lock||s.solved)return;
+ for(var i=0;i<S;i++)for(var j=0;j<S;j++){var x=sx*S+i,y=sy*S+j;if(!mine(x,y)&&!rev.has(k(x,y)))return}
+ s.solved=true;solvedCount++}
+function dig(x,y){
+ var kk=k(x,y);if(rev.has(kk)||flags.has(kk)||locked(x,y))return;
+ var sx=fl(x),sy=fl(y),s=sec(sx,sy,true);
+ if(mine(x,y)&&secEmpty(sx,sy)){freezeSector(sx,sy);for(var t=0;t<300;t++){s.g++;if(!mine(x,y)&&(num(x,y)==0||t>200))break}}
+ var st=[[x,y]],cnt=0,touched={};
+ while(st.length&&cnt<30000){
+  var p=st.pop(),px=p[0],py=p[1],pk=k(px,py);
+  if(rev.has(pk)||flags.has(pk)||locked(px,py))continue;
+  if(mine(px,py)){failSector(px,py);continue}
+  rev.add(pk);cnt++;var dt=region(Math.floor(px/RS),Math.floor(py/RS));if(dt&&!found.has(dt.key)&&inTown(dt,px,py)){found.add(dt.key);toast("Discovered "+dt.name+" ("+(dt.city?"city":"town")+")!");dirty=true}touched[fl(px)+","+fl(py)]=[fl(px),fl(py)];
+  if(num(px,py)==0)for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if(i||j)st.push([px+i,py+j])}
+ for(var tk in touched)checkSolved(touched[tk][0],touched[tk][1]);
+ dirty=true}
+function chord(x,y){
+ var n=num(x,y),f=0,i,j;
+ for(i=-1;i<=1;i++)for(j=-1;j<=1;j++)if((i||j)&&flags.has(k(x+i,y+j)))f++;
+ if(f!=n)return;
+ for(i=-1;i<=1;i++)for(j=-1;j<=1;j++)if(i||j)dig(x+i,y+j)}
+function flag(x,y){var kk=k(x,y);if(rev.has(kk)||locked(x,y))return;if(flags.has(kk))flags.delete(kk);else flags.add(kk);dirty=true}
+function act(x,y,a){
+ if(locked(x,y))return;
+ if(a=="flag")flag(x,y);
+ else if(rev.has(k(x,y))){if(num(x,y)>0)chord(x,y)}
+ else dig(x,y)}
+function expire(){
+ var now=Date.now();
+ secs.forEach(function(s,kk){
+  if(s.lock&&now>=s.lock){
+   var p=kk.split(","),sx=+p[0],sy=+p[1];
+   freezeSector(sx,sy);s.g++;
+   for(var i=0;i<S;i++)for(var j=0;j<S;j++){var x=sx*S+i,y=sy*S+j,c=k(x,y);
+    if(s.fz[j*S+i]===undefined)flags.delete(c);
+    if(rev.has(c)&&mine(x,y))rev.delete(c)}
+   s.lock=0;s.solved=false;dirty=true}})}
+function drawMine(cx,cy,r){
+ ctx.strokeStyle=T.mine;ctx.lineWidth=Math.max(1,r/3);
+ ctx.beginPath();ctx.moveTo(cx-r*1.4,cy);ctx.lineTo(cx+r*1.4,cy);ctx.moveTo(cx,cy-r*1.4);ctx.lineTo(cx,cy+r*1.4);
+ ctx.moveTo(cx-r,cy-r);ctx.lineTo(cx+r,cy+r);ctx.moveTo(cx-r,cy+r);ctx.lineTo(cx+r,cy-r);ctx.stroke();
+ ctx.fillStyle=T.mine;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();
+ ctx.fillStyle=T.hl=="#000"?"#000":"#fff";ctx.fillRect(cx-r*0.5,cy-r*0.5,Math.max(1,r*0.4),Math.max(1,r*0.4))}
+function drawFlag(sx,sy,cs){
+ ctx.fillStyle=T.flagc||"#f00";ctx.beginPath();ctx.moveTo(sx+cs*.52,sy+cs*.2);ctx.lineTo(sx+cs*.52,sy+cs*.52);ctx.lineTo(sx+cs*.24,sy+cs*.36);ctx.fill();
+ ctx.fillStyle=T.pole;ctx.fillRect(sx+cs*.5,sy+cs*.5,cs*.06,cs*.2);ctx.fillRect(sx+cs*.3,sy+cs*.7,cs*.4,cs*.08);ctx.fillRect(sx+cs*.2,sy+cs*.76,cs*.6,cs*.07)}
+var lastFace="",lastStat="",lastTmr="",pressed=false;
+var SEG=[63,6,91,79,102,109,125,7,127,111],SEGR=[[1,0,9,2],[9,1,2,8],[9,10,2,8],[1,17,9,2],[0,10,2,8],[0,1,2,8],[1,8,9,2]];
+function segText(c,str,x,y,s){for(var i=0;i<str.length;i++){var m=SEG[+str.charAt(i)],ox=x+i*13*s;for(var j=0;j<7;j++){c.fillStyle=((m>>j)&1)?"#f00":"#3a0000";var r=SEGR[j];c.fillRect(ox+r[0]*s,y+r[1]*s,r[2]*s,r[3]*s)}}}
+var ledS=document.querySelector("#stat canvas"),ledT=document.querySelector("#tmr canvas");
+function drawLed(cn,str){var c=cn.getContext("2d");c.fillStyle="#000";c.fillRect(0,0,37,19);segText(c,str,0,0,1)}
+function setFace(st){
+ var fc=document.getElementById("faceC").getContext("2d");fc.clearRect(0,0,16,16);
+ for(var y=0;y<16;y++)for(var x=0;x<16;x++){var dx=x-7.5,dy=y-7.5,d=Math.sqrt(dx*dx+dy*dy);if(d<=7.6){fc.fillStyle=d>6.4?"#000":"#ff0";fc.fillRect(x,y,1,1)}}
+ fc.fillStyle="#000";
+ function P(a){for(var i=0;i<a.length;i+=2)fc.fillRect(a[i],a[i+1],1,1)}
+ if(st=="dead"){P([4,4,6,4,5,5,4,6,6,6,9,4,11,4,10,5,9,6,11,6]);P([6,10,7,10,8,10,9,10,5,11,10,11])}
+ else{P([5,4,5,5,6,4,6,5,9,4,9,5,10,4,10,5]);
+  if(st=="shock")P([7,10,8,10,6,11,9,11,6,12,9,12,7,13,8,13]);
+  else P([3,9,12,9,4,10,11,10,5,11,6,11,7,11,8,11,9,11,10,11])}}
+function draw(){
+ expire();
+ var tn=Date.now();if(lastTick&&document.visibilityState==="visible"){var dt=tn-lastTick;if(dt>0&&dt<1500)pt+=dt}lastTick=tn;
+ var ps=Math.floor(pt/1000);if(ps!=lastPtSec){lastPtSec=ps;if(ps%10==0)dirty=true;if(setEl&&setEl.style.display=="block")ptEl.textContent=fmtT(ps)}
+ var cs=26*zoom,now=Date.now();
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=T.face;ctx.fillRect(0,0,W,H);
+ var x0=Math.floor(cam.x-W/2/cs)-1,x1=Math.ceil(cam.x+W/2/cs)+1,y0=Math.floor(cam.y-H/2/cs)-1,y1=Math.ceil(cam.y+H/2/cs)+1;
+ ctx.font="bold "+Math.floor(cs*0.7)+"px Arial,Tahoma,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ var g=cs>9?1:0,bw=cs>9?Math.max(1,Math.round(cs/10)):0;
+ for(var y=y0;y<=y1;y++)for(var x=x0;x<=x1;x++){
+  var sx=(x-cam.x)*cs+W/2,sy=(y-cam.y)*cs+H/2,kk=k(x,y),s=sec(fl(x),fl(y)),lk=s&&s.lock>0;
+  var r=rev.has(kk),fg=flags.has(kk),m=lk&&mine(x,y)&&!fg;
+  if(r||m){
+   ctx.fillStyle=T.grid;ctx.fillRect(sx,sy,cs,cs);
+   ctx.fillStyle=(m&&r)?"#f00":T.rev;ctx.fillRect(sx+g,sy+g,cs-g,cs-g);
+   if(m&&cs>7)drawMine(sx+cs/2,sy+cs/2,cs*0.24);
+   else if(r&&cs>11){var n=num(x,y);if(n){ctx.fillStyle=T.nc[n];ctx.fillText(n,sx+cs/2,sy+cs/2+1)}}}
+  else{
+   ctx.fillStyle=T.face;ctx.fillRect(sx,sy,cs,cs);
+   if(T.flat){ctx.fillStyle=T.cell;ctx.fillRect(sx+g,sy+g,cs-g,cs-g)}else if(bw){ctx.fillStyle=T.hi;ctx.fillRect(sx,sy,cs,bw);ctx.fillRect(sx,sy,bw,cs);
+    ctx.fillStyle=T.lo;ctx.fillRect(sx,sy+cs-bw,cs,bw);ctx.fillRect(sx+cs-bw,sy,bw,cs)}
+   else{ctx.fillStyle=T.hi;ctx.fillRect(sx,sy,cs-1,cs-1)}
+   if(fg&&cs>7)drawFlag(sx,sy,cs)}}
+ var hx=(0-cam.x)*cs+W/2,hy=(0-cam.y)*cs+H/2;
+ if(cs>5&&hx>-cs&&hx<W&&hy>-cs&&hy<H){ctx.fillStyle="#e8d9a8";ctx.fillRect(hx+cs*.22,hy+cs*.45,cs*.56,cs*.38);ctx.fillStyle="#c0392b";ctx.beginPath();ctx.moveTo(hx+cs*.1,hy+cs*.48);ctx.lineTo(hx+cs*.5,hy+cs*.12);ctx.lineTo(hx+cs*.9,hy+cs*.48);ctx.fill();ctx.fillStyle="#6b4226";ctx.fillRect(hx+cs*.43,hy+cs*.6,cs*.14,cs*.23)}
+ if(marksOn){var rx0=Math.floor(x0/RS),rx1=Math.floor(x1/RS),ry0=Math.floor(y0/RS),ry1=Math.floor(y1/RS);
+ for(var ry=ry0;ry<=ry1;ry++)for(var rx=rx0;rx<=rx1;rx++){var tw=region(rx,ry);if(!tw||!found.has(tw.key))continue;
+  var tcx=(tw.cx+0.5-cam.x)*cs+W/2,tcy=(tw.cy+0.5-cam.y)*cs+H/2,tr=(tw.r+1)*cs,tcol=tw.city?"#ffd23f":"#4fd6c4";
+  ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=tcol;ctx.beginPath();ctx.arc(tcx,tcy,tr,0,7);ctx.stroke();ctx.setLineDash([]);
+  if(cs>=6){var tf=Math.max(11,Math.min(26,cs*0.7)),tl=tw.city?"CITY":"TOWN";ctx.font="bold "+tf+"px Arial,sans-serif";ctx.lineWidth=3;ctx.strokeStyle="#000";ctx.fillStyle=tcol;ctx.strokeText(tw.name,tcx,tcy);ctx.fillText(tw.name,tcx,tcy);ctx.font="bold "+Math.round(tf*0.6)+"px Arial,sans-serif";ctx.strokeText(tl,tcx,tcy+tf);ctx.fillText(tl,tcx,tcy+tf)}}}
+ var a0=fl(x0),a1=fl(x1),b0=fl(y0),b1=fl(y1);
+ ctx.strokeStyle=lineColor||T.sec;ctx.lineWidth=2;
+ for(var by=b0;!lineOff&&by<=b1+1;by++){var yy=(by*S-cam.y)*cs+H/2;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke()}
+ for(var bx=a0;!lineOff&&bx<=a1+1;bx++){var xx=(bx*S-cam.x)*cs+W/2;ctx.beginPath();ctx.moveTo(xx,0);ctx.lineTo(xx,H);ctx.stroke()}
+ var minLeft=0,anyLock=false;
+ secs.forEach(function(s,kk){
+  if(!s.lock&&!s.solved)return;
+  var left=Math.ceil((s.lock-now)/1000);
+  if(s.lock){anyLock=true;if(!minLeft||left<minLeft)minLeft=left}
+  var p=kk.split(","),px=(+p[0]*S-cam.x)*cs+W/2,py=(+p[1]*S-cam.y)*cs+H/2,sz=S*cs;
+  if(px>W||py>H||px+sz<0||py+sz<0)return;
+  if(s.lock){ctx.fillStyle="rgba(255,0,0,.18)";ctx.fillRect(px,py,sz,sz);
+   var ss=sz*0.011,lt=("00"+Math.max(0,left)).slice(-3),lw=37*ss,lh=19*ss,lx=px+sz/2-lw/2,ly=py+sz/2-lh/2;ctx.fillStyle="#000";ctx.fillRect(lx-3*ss,ly-3*ss,lw+6*ss,lh+6*ss);ctx.strokeStyle="#808080";ctx.lineWidth=Math.max(1,ss);ctx.strokeRect(lx-3*ss,ly-3*ss,lw+6*ss,lh+6*ss);segText(ctx,lt,lx,ly,ss);
+   }
+  else{ctx.fillStyle="rgba(0,160,0,.14)";ctx.fillRect(px,py,sz,sz)}});
+ var f=anyLock?"dead":pressed?"shock":"happy";if(f!=lastFace){setFace(f);lastFace=f}
+ var st=("00"+Math.min(999,solvedCount)).slice(-3);if(st!=lastStat){drawLed(ledS,st);lastStat=st}
+ var tm=("00"+Math.min(999,Math.max(0,minLeft))).slice(-3);if(tm!=lastTmr){drawLed(ledT,tm);lastTmr=tm}
+ document.getElementById("pos").textContent=Math.floor(cam.x)+", "+Math.floor(cam.y);
+ if(dirty)save();
+ requestAnimationFrame(draw)}
+var lastSave=0;
+function save(){
+ var n=Date.now();if(n-lastSave<2000)return;lastSave=n;dirty=false;
+ try{var sa=[];secs.forEach(function(s,kk){sa.push([kk,s.g,s.lock,s.solved?1:0,s.fz])});
+  localStorage.setItem(KEY,JSON.stringify({sa:sa,rev:Array.from(rev),fl:Array.from(flags),cam:cam,zoom:zoom,sc:solvedCount,pt:pt,sd:seed,fd:Array.from(found)}))}catch(e){}}
+function load(){
+ try{var d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){
+  d.sa.forEach(function(a){secs.set(a[0],{g:a[1],lock:a[2],solved:!!a[3],fz:a[4]||null})});
+  rev=new Set(d.rev);flags=new Set(d.fl);cam=d.cam;zoom=d.zoom;solvedCount=d.sc||0;pt=d.pt||0;if(typeof d.sd==="number"){seed=d.sd;hasSave=true;found=new Set(d.fd||[])}}}catch(e){}
+ try{var p=JSON.parse(localStorage.getItem(PKEY)||"null");if(p){theme=TH[p.t]?p.t:"classic";hudOff=!!p.h;barOff=!!p.b;lineOff=!!p.o;coordsOff=!!p.k;frameOff=!!p.f;lineColor=p.c||null;marksOn=!!p.mk}}catch(e){}}
+function resize(){dpr=window.devicePixelRatio||1;W=fld.clientWidth;H=fld.clientHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener("resize",resize);
+var ptrs=new Map(),moved=false,pinched=false,pd=0,pm=null;
+function pinchState(){
+ var a=Array.from(ptrs.values()),rc=cv.getBoundingClientRect();
+ return{x:(a[0].x+a[1].x)/2-rc.left,y:(a[0].y+a[1].y)/2-rc.top,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}}
+cv.addEventListener("contextmenu",function(e){e.preventDefault()});
+cv.addEventListener("pointerdown",function(e){
+ cv.setPointerCapture(e.pointerId);pressed=true;
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:Date.now(),btn:e.button});
+ if(ptrs.size==1){moved=false;pinched=false}
+ if(ptrs.size==2){pinched=true;moved=true;var s=pinchState();pm={x:s.x,y:s.y};pd=s.d}});
+cv.addEventListener("pointermove",function(e){
+ var p=ptrs.get(e.pointerId);if(!p)return;
+ if(ptrs.size==1){
+  var cs=26*zoom;
+  if(!moved&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>8)moved=true;
+  if(moved){cam.x-=(e.clientX-p.x)/cs;cam.y-=(e.clientY-p.y)/cs;dirty=true}}
+ p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size==2&&pm){
+  var s=pinchState(),cs0=26*zoom;
+  var wx=cam.x+(pm.x-W/2)/cs0,wy=cam.y+(pm.y-H/2)/cs0;
+  if(pd>0)zoom=Math.max(0.4,Math.min(3,zoom*s.d/pd));
+  var cs1=26*zoom;cam.x=wx-(s.x-W/2)/cs1;cam.y=wy-(s.y-H/2)/cs1;
+  pm={x:s.x,y:s.y};pd=s.d;dirty=true}});
+function up(e){
+ var p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);pm=null;if(!ptrs.size)pressed=false;
+ if(ptrs.size==1){var o=ptrs.values().next().value;o.sx=o.x;o.sy=o.y}
+ if(!p||moved||pinched||e.type=="pointercancel")return;
+ var rc=cv.getBoundingClientRect(),cs=26*zoom,x=Math.floor((p.sx-rc.left-W/2)/cs+cam.x),y=Math.floor((p.sy-rc.top-H/2)/cs+cam.y);
+ var long=Date.now()-p.t>400||p.btn==2;
+ var a=long?(mode=="dig"?"flag":"dig"):mode;
+ if(long&&navigator.vibrate)try{navigator.vibrate(30)}catch(er){}
+ act(x,y,a)}
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",function(e){e.preventDefault();zoom=Math.max(0.4,Math.min(3,zoom*(e.deltaY<0?1.1:0.9)));dirty=true},{passive:false});
+var bD=document.getElementById("bDig"),bF=document.getElementById("bFlag");
+function setMode(m){mode=m;bD.className="btn"+(m=="dig"?" on":"");bF.className="btn"+(m=="flag"?" on":"")}
+bD.onclick=function(){setMode("dig")};bF.onclick=function(){setMode("flag")};
+var setEl=document.getElementById("set");
+function refreshSet(){
+ var q=function(id,on){document.getElementById(id).className="btn"+(on?" on":"")};
+ q("sClassic",theme=="classic");q("sDark",theme=="dark");q("sDig",mode=="dig");q("sFlag",mode=="flag");q("sHud",!hudOff);q("sBar",!barOff);q("sLine",!lineOff);q("sCoords",!coordsOff);q("sInf",theme=="infinite");q("sMarks",marksOn);document.getElementById("seedv").textContent=String(seed>>>0);colorSel();ptEl.textContent=fmtT(Math.floor(pt/1000))}
+function on(id,fn){document.getElementById(id).onclick=function(){if(sup){sup=false;return}fn();refreshSet()}}
+document.getElementById("bSet").onclick=function(){refreshSet();setEl.style.display="block"};
+document.getElementById("sOk").onclick=function(){setEl.style.display="none"};
+on("sClassic",function(){theme="classic";applyPrefs()});on("sDark",function(){theme="dark";applyPrefs()});
+on("sDig",function(){setMode("dig")});on("sFlag",function(){setMode("flag")});
+on("sHud",function(){hudOff=!hudOff;applyPrefs()});on("sBar",function(){barOff=!barOff;applyPrefs()});on("sLine",function(){lineOff=!lineOff;applyPrefs()});
+document.getElementById("face").onclick=function(){cam={x:0.5,y:0.5};dirty=true};
+var mn=document.getElementById("mNew"),armed=0;
+mn.onclick=function(){
+ if(!armed){armed=1;mn.textContent="Really?";setTimeout(function(){armed=0;mn.textContent="Game"},2500);return}
+ newWorld();armed=0;mn.textContent="Game";lastSave=0;dirty=true;save()};
+var hint=document.getElementById("hint");
+document.getElementById("ok").onclick=function(){hint.style.display="none"};
+document.getElementById("mHelp").onclick=function(){hint.style.display="block"};
+on("sInf",function(){theme="infinite";applyPrefs()});on("sMarks",function(){marksOn=!marksOn;applyPrefs()});
+on("sCoords",function(){coordsOff=!coordsOff;applyPrefs()});
+var SWC={cDef:null,c1:"#2f6bff",c2:"#e8445f",c3:"#2ecc71",c4:"#ffd23f"};
+Object.keys(SWC).forEach(function(id){on(id,function(){lineColor=SWC[id];applyPrefs()})});
+function colorSel(){for(var id in SWC)document.getElementById(id).className="btn sw"+(lineColor===SWC[id]?" on":"")}
+var hsv={h:210,s:0.8,v:1},pkH=document.getElementById("pkH"),pkS=document.getElementById("pkS"),pkBox=document.getElementById("pk");
+function hsv2hex(h,s,v){var f=function(n){var kk=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(kk,4-kk,1))};var c=function(x){return("0"+Math.round(x*255).toString(16)).slice(-2)};return"#"+c(f(5))+c(f(3))+c(f(1))}
+function drawPk(){
+ var a=pkH.getContext("2d"),g=a.createLinearGradient(0,0,0,140),i;
+ for(i=0;i<=6;i++)g.addColorStop(i/6,"hsl("+(i*60)+",100%,50%)");
+ a.fillStyle=g;a.fillRect(0,0,24,140);
+ var hy=hsv.h/360*140;a.lineWidth=2;a.strokeStyle="#000";a.strokeRect(1,hy-4,22,8);a.strokeStyle="#fff";a.strokeRect(3,hy-2,18,4);
+ var b=pkS.getContext("2d");b.fillStyle="hsl("+hsv.h+",100%,50%)";b.fillRect(0,0,140,140);
+ var gw=b.createLinearGradient(0,0,140,0);gw.addColorStop(0,"#fff");gw.addColorStop(1,"rgba(255,255,255,0)");b.fillStyle=gw;b.fillRect(0,0,140,140);
+ var gk=b.createLinearGradient(0,0,0,140);gk.addColorStop(0,"rgba(0,0,0,0)");gk.addColorStop(1,"#000");b.fillStyle=gk;b.fillRect(0,0,140,140);
+ var mx=hsv.s*140,my=(1-hsv.v)*140;b.lineWidth=2;b.strokeStyle="#000";b.strokeRect(mx-6,my-6,12,12);b.strokeStyle="#fff";b.strokeRect(mx-4,my-4,8,8)}
+function pkSet(e,which){
+ var r=e.target.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+ if(which=="h")hsv.h=y*359.9;else{hsv.s=x;hsv.v=1-y}
+ lineColor=hsv2hex(hsv.h,hsv.s,hsv.v);applyPrefs();drawPk();colorSel()}
+[[pkH,"h"],[pkS,"s"]].forEach(function(a){var el=a[0];
+ el.onpointerdown=function(e){el.setPointerCapture(e.pointerId);el.dn=1;pkSet(e,a[1])};
+ el.onpointermove=function(e){if(el.dn)pkSet(e,a[1])};
+ el.onpointerup=function(){el.dn=0};el.onpointercancel=function(){el.dn=0}});
+document.getElementById("cMore").onclick=function(){if(sup){sup=false;return}pkBox.style.display=pkBox.style.display=="block"?"none":"block";drawPk()};
+var CHROME={classic:"#c0c0c0",dark:"#2b2b2b",infinite:"#2a2c33"};
+function mini(c,o){
+ var th=TH[o.theme]||TH.classic,CH=CHROME[o.theme]||"#c0c0c0";
+ var R=function(col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)};
+ R(CH,0,0,120,76);var y=2;
+ if(o.title){R("#000080",2,y,116,8);R("#fff",4,y+3,28,2);y+=9;R("#888",5,y+1,10,2);R("#888",19,y+1,10,2);y+=6}
+ R("#000",5,y+2,20,8);R("#f00",8,y+4,3,4);R("#f00",14,y+4,3,4);R("#000",95,y+2,20,8);R("#f00",98,y+4,3,4);R("#f00",104,y+4,3,4);
+ R("#ff0",56,y+2,8,8);R("#000",58,y+4,1,1);R("#000",61,y+4,1,1);y+=14;
+ var sh=(o.bar||o.coords)?11:0,bh=76-y-sh-2,bx=2,bw=116,i,j;
+ R(th.face,bx,y,bw,bh);
+ for(j=0;j<Math.floor(bh/6);j++)for(i=0;i<Math.floor(bw/6);i++){
+  var cx=bx+i*6,cy=y+j*6;
+  if(i>=8&&i<=14&&j>=1&&j<=3){R(th.grid,cx,cy,6,6);R(th.rev,cx+1,cy+1,5,5);if(i==9&&j==2)R(th.nc[1],cx+2,cy+1,2,4)}
+  else if(th.flat)R(th.cell,cx+1,cy+1,5,5);
+  else{R(th.hi,cx,cy,5,5);R(th.lo,cx+1,cy+1,5,5);R(th.face,cx+1,cy+1,4,4)}}
+ if(o.outline){var lc=o.col||th.sec;R(lc,bx+43,y,2,bh);R(lc,bx+91,y,2,bh);R(lc,bx,y+Math.floor(bh/2),bw,2)}
+ if(o.frame){R(th.lo,bx,y,bw,1);R(th.lo,bx,y,1,bh);R(th.hi,bx,y+bh-1,bw,1);R(th.hi,bx+bw-1,y,1,bh)}
+ var sy=y+bh+2;
+ if(o.bar){R("#888",4,sy,16,9);R(CH,5,sy+1,14,7);R("#888",22,sy,16,9);R(CH,23,sy+1,14,7)}
+ if(o.coords){var c0=o.bar?70:37;R("#888",c0,sy,46,9);R(CH,c0+1,sy+1,44,7);R("#888",c0+30,sy+3,10,2)}}
+var HELP={
+ sHud:{t:"Title bar & menu",d:"The blue title bar and the Game / Help menu. Hide them to give the board more room.",a:{title:1},b:{title:0},la:"Shown",lb:"Hidden"},
+ sBar:{t:"Bottom bar",d:"The Dig and Flag buttons. Hide them if you would rather long-press to flag.",a:{bar:1},b:{bar:0},la:"Shown",lb:"Hidden"},
+ sCoords:{t:"Coordinates",d:"The x, y position box at the bottom. Hide it to free up the strip.",a:{coords:1},b:{coords:0},la:"Shown",lb:"Hidden"},
+ sLine:{t:"Sector outline",d:"The coloured lines marking each 8 x 8 sector, so you can see where a lock would cover.",a:{outline:1},b:{outline:0},la:"Shown",lb:"Hidden"},
+ sMarks:{t:"Mark discovered places",d:"Draws a dashed ring and name around towns and cities you have already discovered. Off by default."},
+ sClassic:{t:"Classic theme",d:"Grey Windows 98 look.",a:{theme:"classic"}},
+ sDark:{t:"Dark theme",d:"Charcoal version of the Win98 look.",a:{theme:"dark"}},
+ sInf:{t:"Flat theme",d:"Flat dark cells with crimson flags, like a phone Minesweeper app.",a:{theme:"infinite"}},
+ sDig:{t:"Dig mode",d:"A tap digs a cell. A long-press plants a flag."},
+ sFlag:{t:"Flag mode",d:"A tap plants a flag. A long-press digs."},
+ cDef:{t:"Outline colour: Auto",d:"Uses the current theme own outline colour."},
+ c1:{t:"Outline colour",d:"Sets the sector outline to blue."},c2:{t:"Outline colour",d:"Sets the sector outline to red."},
+ c3:{t:"Outline colour",d:"Sets the sector outline to green."},c4:{t:"Outline colour",d:"Sets the sector outline to yellow."},
+ cMore:{t:"Custom colour",d:"Opens a colour picker. The strip picks the colour, the square picks how light or dark it is."}};
+var tipEl=document.getElementById("tip"),tipC=document.getElementById("tipC"),tipAnim=0,holdT=0,sup=false;
+function showTip(id){
+ var h=HELP[id];if(!h)return;sup=true;
+ document.getElementById("tipT").textContent=h.t;document.getElementById("tipD").textContent=h.d;
+ var lb=document.getElementById("tipL");clearInterval(tipAnim);
+ if(h.a){tipC.style.display="block";var st=0;
+  var f=function(){var o=Object.assign({title:1,bar:1,coords:1,outline:1,frame:1,theme:theme,col:lineColor},st?h.b:h.a);mini(tipC.getContext("2d"),o);lb.textContent=h.b?(st?h.lb:h.la):"";if(h.b)st^=1};
+  f();if(h.b)tipAnim=setInterval(f,900)}
+ else{tipC.style.display="none";lb.textContent=""}
+ tipEl.style.display="block"}
+function hideTip(){clearTimeout(holdT);clearInterval(tipAnim);tipEl.style.display="none";setTimeout(function(){sup=false},350)}
+Object.keys(HELP).forEach(function(id){var el=document.getElementById(id);
+ el.addEventListener("pointerdown",function(){clearTimeout(holdT);holdT=setTimeout(function(){showTip(id)},450)});
+ ["pointerup","pointercancel","pointerleave"].forEach(function(ev){el.addEventListener(ev,hideTip)})});
+setEl.addEventListener("contextmenu",function(e){e.preventDefault()});
+var ptEl=document.getElementById("ptime");
+function fmtT(t){var h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;return h+":"+("0"+m).slice(-2)+":"+("0"+c).slice(-2)}
+addEventListener("pagehide",function(){lastSave=0;dirty=true;save()});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible"){lastSave=0;dirty=true;save()}});
+var RS=40,townC=new Map();
+var NA=["Brook","Stone","Oak","Frost","Ash","Iron","Red","Pine","Lake","Moss","Sun","Wolf","Crow","Gold","Fern","Hawk"],NB=["vale","ton","burg","haven","field","ford","wick","mere","ridge","stead","port","hollow"];
+function region(rx,ry){
+ var kk=rx+","+ry,t=townC.get(kk);if(t!==undefined)return t;
+ var h=hash(rx*7919+13,ry*104729+7,977);t=null;
+ if(h<0.34){var city=h<0.07,r=city?9+Math.floor(hash(rx,ry,978)*4):4+Math.floor(hash(rx,ry,979)*3),m=r+2;
+  t={key:kk,city:city,r:r,cx:rx*RS+m+Math.floor(hash(rx,ry,980)*(RS-2*m)),cy:ry*RS+m+Math.floor(hash(rx,ry,981)*(RS-2*m)),
+   name:NA[Math.floor(hash(rx,ry,984)*NA.length)]+NB[Math.floor(hash(rx,ry,985)*NB.length)]}}
+ townC.set(kk,t);return t}
+function inTown(t,x,y){var dx=x-t.cx,dy=y-t.cy,rr=t.r+(hash(x,y,983)*2-1)*1.2;return dx*dx+dy*dy<=rr*rr}
+function newWorld(){seed=(Math.random()*4294967296)|0;townC.clear();found.clear();rev.clear();flags.clear();secs.clear();solvedCount=0;pt=0;lastPtSec=-1;cam={x:0.5,y:0.5};zoom=1;dig(0,0);dirty=true}
+var tpEl=document.getElementById("tp"),tpList=document.getElementById("tpList"),tpF="all";
+function nearPlaces(){
+ var out=[];found.forEach(function(kk){var q2=kk.split(","),t=region(+q2[0],+q2[1]);if(t)out.push({t:t,d:Math.round(Math.hypot(t.cx-cam.x,t.cy-cam.y))})});
+ out.sort(function(a,b){return a.d-b.d});return out}
+var toastT=0;
+function toast(m){var e=document.getElementById("toast");e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(function(){e.style.display="none"},3500)}
+function fillTp(){
+ var list=nearPlaces().filter(function(o){return tpF=="all"||(tpF=="city")===!!o.t.city});
+ tpList.innerHTML="";
+ var hb=document.createElement("button");hb.className="btn";
+ hb.innerHTML="<span>&#8962; Home <small>(0, 0)</small></span><span>"+Math.round(Math.hypot(cam.x-0.5,cam.y-0.5))+"</span>";
+ hb.onclick=function(){cam.x=0.5;cam.y=0.5;dirty=true;tpEl.style.display="none"};tpList.appendChild(hb);
+ list.forEach(function(o){var b=document.createElement("button");b.className="btn";
+  b.innerHTML="<span>"+(o.t.city?"&#9733; ":"&#9632; ")+o.t.name+" <small>("+o.t.cx+", "+o.t.cy+")</small></span><span>"+o.d+"</span>";
+  b.onclick=function(){cam.x=o.t.cx+0.5;cam.y=o.t.cy+0.5;dirty=true;tpEl.style.display="none"};tpList.appendChild(b)});
+ if(!found.size){var em=document.createElement("div");em.style.cssText="padding:8px;font-size:13px";em.textContent="No towns or cities discovered yet. Explore to find them!";tpList.appendChild(em)}
+ [["tpAll","all"],["tpTown","town"],["tpCity","city"]].forEach(function(a){document.getElementById(a[0]).className="btn"+(tpF==a[1]?" on":"")})}
+document.getElementById("bTown").onclick=function(){tpEl.style.display="block";fillTp()};
+document.getElementById("tpClose").onclick=function(){tpEl.style.display="none"};
+
+[["tpAll","all"],["tpTown","town"],["tpCity","city"]].forEach(function(a){document.getElementById(a[0]).onclick=function(){tpF=a[1];fillTp()}});
+load();if(!hasSave)newWorld();applyPrefs();resize();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
