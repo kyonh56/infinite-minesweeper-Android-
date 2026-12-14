@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Infinite Minesweeper</title>
-<meta name="claude:search" content="An endless Minesweeper game on an infinite grid of 16 by 16 sectors, styled like the classic Windows 98 Minesweeper with a gray window, blue title bar, red LED counters and a smiley button, plus a dark theme and a hideable HUD. Drag to pan, pinch or two-finger drag to zoom and move, tap to dig, long-press to flag. Hitting a mine locks that sector for one minute, then it regenerates. No ads or coins.">
+<meta name="claude:search" content="An endless Minesweeper game on an infinite grid of 8 by 8 sectors, styled like the classic Windows 98 Minesweeper with a gray window, blue title bar, red LED counters and a smiley button, plus a dark theme and a hideable HUD. Drag to pan, pinch or two-finger drag to zoom and move, tap to dig, long-press to flag. Hitting a mine locks that sector for one minute, then its uncleared cells get a new mine layout. No ads or coins.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000080">
 <style>
@@ -38,6 +38,12 @@ html,body{height:100%;margin:0;background:var(--desk);font-family:var(--f);font-
 #bSet{width:36px;height:36px;padding:0;font-size:18px;line-height:1;flex:none}
 #win.nobar .tools button{display:none}#win.nobar .tools{justify-content:center}#win.nobar .stat{flex:none;min-width:140px;text-align:center}
 [data-theme=infinite]{--desk:#15161a;--face:#2a2c33;--hi:#3b3e48;--lo:#1b1c21;--dk:#14151a;--txt:#e8e9ec;--t1:#1f2026;--t2:#3a3d47;color-scheme:dark}
+#bTown{width:36px;height:36px;padding:0;font-size:22px;line-height:1;flex:none}
+#tp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-width:320px;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:2px;z-index:5}
+#tp .body{padding:10px;text-align:center}
+#tpList{max-height:240px;overflow-y:auto;touch-action:pan-y;margin:6px 0}
+#tpList .btn{display:flex;justify-content:space-between;width:100%;margin:0 0 4px;text-align:left;gap:8px}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8;display:none;background:var(--face);color:var(--txt);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);padding:6px 12px;font-weight:bold;pointer-events:none;white-space:nowrap}
 #win.nobar.nocoords .tools{display:none}
 #win.nocoords .stat{display:none}
 #win.noframe #field,#win.noframe .panel{border-width:0}
@@ -53,19 +59,21 @@ html,body{height:100%;margin:0;background:var(--desk);font-family:var(--f);font-
 <div id="win">
  <div class="title"><span>Infinite Minesweeper</span><div class="tb">_</div><div class="tb">□</div><div class="tb">✕</div></div>
  <div class="menu"><b id="mNew">Game</b><b id="mHelp">Help</b></div>
- <div class="panel sunk"><button class="btn raised" id="bSet">⚙</button><div class="led" id="stat"><canvas width="37" height="19"></canvas></div><button class="btn raised" id="face"><canvas id="faceC" width="16" height="16"></canvas></button><div class="led" id="tmr"><canvas width="37" height="19"></canvas></div><div class="sp"></div></div>
+ <div class="panel sunk"><button class="btn raised" id="bSet">⚙</button><div class="led" id="stat"><canvas width="37" height="19"></canvas></div><button class="btn raised" id="face"><canvas id="faceC" width="16" height="16"></canvas></button><div class="led" id="tmr"><canvas width="37" height="19"></canvas></div><button class="btn raised" id="bTown">&#8962;</button></div>
  <div id="field" class="sunk"><canvas id="c"></canvas></div>
  <div class="tools"><button class="btn on" id="bDig">⛏ Dig</button><button class="btn" id="bFlag">🚩 Flag</button><div class="stat sunk" id="pos">0, 0</div></div>
 </div>
-<div id="hint"><div class="title"><span>Infinite Minesweeper</span></div><div class="body">Drag to pan · two fingers to zoom and move<br>Tap to dig · long-press to flag<br>⚙ = settings: theme, hide the title bar or bottom bar<br>Smiley = back to start<br>Hit a mine and that sector locks for 1 minute, then regenerates.<br><br><span style="color:#f00;font-weight:bold">Careful: tapping Game, then Really?, restarts the whole game and erases your progress.</span><br><br>Left counter: sectors cleared<br>Right counter: seconds until a locked sector resets<br><br><button class="btn" id="ok">OK</button></div></div>
-<div id="set" style="display:none"><div class="title"><span>Settings</span></div><div class="body"><b>Theme</b><div class="row"><button class="btn" id="sClassic">Classic</button><button class="btn" id="sDark">Dark</button><button class="btn" id="sInf">Flat</button></div><b>Tap mode</b><div class="row"><button class="btn" id="sDig">&#9935; Dig</button><button class="btn" id="sFlag">&#128681; Flag</button></div><b>Show</b><div class="row"><button class="btn" id="sHud">Title bar &amp; menu</button><button class="btn" id="sBar">Bottom bar</button><button class="btn" id="sCoords">Coordinates</button><button class="btn" id="sLine">Sector outline</button></div><b>Outline colour</b><div class="row"><button class="btn sw" id="cDef">Auto</button><button class="btn sw" id="c1" style="background:#2f6bff"></button><button class="btn sw" id="c2" style="background:#e8445f"></button><button class="btn sw" id="c3" style="background:#2ecc71"></button><button class="btn sw" id="c4" style="background:#ffd23f"></button><button class="btn sw" id="cMore">&#9638;</button></div><div id="pk"><canvas id="pkH" width="24" height="140" style="width:24px;height:140px"></canvas><canvas id="pkS" width="140" height="140" style="width:140px;height:140px"></canvas></div><small>Hold any option to see what it does</small><br><br><button class="btn" id="sOk">OK</button></div></div>
+<div id="hint"><div class="title"><span>Infinite Minesweeper</span></div><div class="body">Drag to pan · two fingers to zoom and move<br>Tap to dig · long-press to flag<br>⚙ = settings: theme, hide the title bar or bottom bar<br>Smiley = back to start · &#8962; = teleport to places you have discovered<br>Hit a mine and that sector locks for 1 minute. Afterwards only the cells you have not cleared get a new mine layout; your cleared cells stay.<br><br><span style="color:#f00;font-weight:bold">Careful: tapping Game, then Really?, restarts the whole game and erases your progress.</span><br><br>Left counter: sectors cleared<br>Right counter: seconds until a locked sector resets<br><br><button class="btn" id="ok">OK</button></div></div>
+<div id="set" style="display:none"><div class="title"><span>Settings</span></div><div class="body"><b>Time played</b><div class="sunk" id="ptime" style="padding:4px 8px;margin:6px 0 12px;font-size:16px">0:00:00</div><b>World seed</b><div class="sunk" id="seedv" style="padding:4px 8px;margin:6px 0 12px;font-size:16px">0</div><b>Theme</b><div class="row"><button class="btn" id="sClassic">Classic</button><button class="btn" id="sDark">Dark</button><button class="btn" id="sInf">Flat</button></div><b>Tap mode</b><div class="row"><button class="btn" id="sDig">&#9935; Dig</button><button class="btn" id="sFlag">&#128681; Flag</button></div><b>Show</b><div class="row"><button class="btn" id="sHud">Title bar &amp; menu</button><button class="btn" id="sBar">Bottom bar</button><button class="btn" id="sCoords">Coordinates</button><button class="btn" id="sLine">Sector outline</button><button class="btn" id="sMarks">Mark discovered places</button></div><b>Outline colour</b><div class="row"><button class="btn sw" id="cDef">Auto</button><button class="btn sw" id="c1" style="background:#2f6bff"></button><button class="btn sw" id="c2" style="background:#e8445f"></button><button class="btn sw" id="c3" style="background:#2ecc71"></button><button class="btn sw" id="c4" style="background:#ffd23f"></button><button class="btn sw" id="cMore">&#9638;</button></div><div id="pk"><canvas id="pkH" width="24" height="140" style="width:24px;height:140px"></canvas><canvas id="pkS" width="140" height="140" style="width:140px;height:140px"></canvas></div><small>Hold any option to see what it does</small><br><br><button class="btn" id="sOk">OK</button></div></div>
+<div id="tp" style="display:none"><div class="title"><span>Teleport</span></div><div class="body"><div class="row"><button class="btn on" id="tpAll">All</button><button class="btn" id="tpTown">Towns</button><button class="btn" id="tpCity">Cities</button></div><div id="tpList"></div><div class="row"><button class="btn" id="tpClose">Close</button></div></div></div>
+<div id="toast"></div>
 <div id="tip"><b id="tipT"></b><canvas id="tipC" width="120" height="76"></canvas><div id="tipL" style="font-weight:bold"></div><div id="tipD"></div></div>
 <script>
 (function(){
-var S=16,D=0.2,LOCK=60000,KEY="infmine-v1",PKEY="infmine-prefs";
+var S=8,D=0.2,LOCK=60000,KEY="infmine-v3",PKEY="infmine-prefs";
 var cv=document.getElementById("c"),fld=document.getElementById("field"),ctx=cv.getContext("2d"),W=0,H=0,dpr=1;
 var rev=new Set(),flags=new Set(),secs=new Map();
-var cam={x:0.5,y:0.5},zoom=1,mode="dig",dirty=false,solvedCount=0;
+var cam={x:0.5,y:0.5},zoom=1,mode="dig",dirty=false,solvedCount=0,pt=0,lastTick=0,lastPtSec=-1,seed=0,hasSave=false,marksOn=false,found=new Set();
 var TH={
  classic:{face:"#c0c0c0",hi:"#fff",lo:"#808080",rev:"#c0c0c0",grid:"#808080",sec:"#000080",mine:"#000",hl:"#fff",pole:"#000",nc:["","#0000ff","#008000","#ff0000","#000080","#800000","#008080","#000000","#808080"]},
  dark:{face:"#2b2b2b",hi:"#4d4d4d",lo:"#141414",rev:"#1c1c1c",grid:"#323232",sec:"#5f86ff",mine:"#e6e6e6",hl:"#000",pole:"#ddd",nc:["","#5aa0ff","#4ecb71","#ff6b6b","#b184ff","#ff9f43","#2ed3c6","#dddddd","#999999"]},
@@ -75,17 +83,27 @@ function applyPrefs(){
  T=TH[theme];document.documentElement.setAttribute("data-theme",theme);
  document.getElementById("win").className=(hudOff?"nohud ":"")+(barOff?"nobar ":"")+(coordsOff?"nocoords":"");
  var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=theme=="classic"?"#000080":"#10102a";
- try{localStorage.setItem(PKEY,JSON.stringify({t:theme,h:hudOff,b:barOff,o:lineOff,k:coordsOff,f:frameOff,c:lineColor}))}catch(e){}
+ try{localStorage.setItem(PKEY,JSON.stringify({t:theme,h:hudOff,b:barOff,o:lineOff,k:coordsOff,f:frameOff,c:lineColor,mk:marksOn}))}catch(e){}
  if(W)resize()}
 function k(x,y){return x+","+y}
 function fl(a){return Math.floor(a/S)}
-function sec(sx,sy,make){var kk=sx+","+sy,s=secs.get(kk);if(!s&&make){s={g:0,lock:0,solved:false};secs.set(kk,s)}return s}
-function hash(x,y,g){var h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(g,1597334677)+1013904223|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296}
+function sec(sx,sy,make){var kk=sx+","+sy,s=secs.get(kk);if(!s&&make){s={g:0,lock:0,solved:false,fz:null};secs.set(kk,s)}return s}
+function hash(x,y,g){var h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(g,1597334677)+Math.imul(seed,-1640531535)+1013904223|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296}
 function ring(x,y){var lx=x-fl(x)*S,ly=y-fl(y)*S;return lx==0||ly==0||lx==S-1||ly==S-1}
 function mine(x,y){
  if(Math.abs(x)<=2&&Math.abs(y)<=2)return false;
- var g=0;if(!ring(x,y)){var s=sec(fl(x),fl(y));g=s?s.g:0}
- return hash(x,y,g)<D}
+ var tw=region(Math.floor(x/RS),Math.floor(y/RS));if(tw&&inTown(tw,x,y))return false;
+ var s=sec(fl(x),fl(y));
+ if(!s)return hash(x,y,0)<D;
+ if(s.fz){var v=s.fz[(y-fl(y)*S)*S+(x-fl(x)*S)];if(v!==undefined)return !!v}
+ return hash(x,y,s.g)<D}
+function freezeSector(sx,sy){
+ var s=sec(sx,sy,true),nf={},i,j,a,b;
+ for(j=0;j<S;j++)for(i=0;i<S;i++){
+  var x=sx*S+i,y=sy*S+j,fr=false;
+  for(b=-1;b<=1&&!fr;b++)for(a=-1;a<=1&&!fr;a++){if(rev.has(k(x+a,y+b))&&!mine(x+a,y+b))fr=true}
+  if(fr)nf[j*S+i]=mine(x,y)?1:0}
+ s.fz=nf}
 function num(x,y){var n=0;for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if((i||j)&&mine(x+i,y+j))n++;return n}
 function locked(x,y){var s=sec(fl(x),fl(y));return s&&s.lock>0}
 function secEmpty(sx,sy){for(var i=0;i<S;i++)for(var j=0;j<S;j++)if(rev.has(k(sx*S+i,sy*S+j)))return false;return true}
@@ -97,13 +115,13 @@ function checkSolved(sx,sy){
 function dig(x,y){
  var kk=k(x,y);if(rev.has(kk)||flags.has(kk)||locked(x,y))return;
  var sx=fl(x),sy=fl(y),s=sec(sx,sy,true);
- if(mine(x,y)&&secEmpty(sx,sy)){for(var t=0;t<300;t++){s.g++;if(!mine(x,y)&&(num(x,y)==0||t>200))break}}
+ if(mine(x,y)&&secEmpty(sx,sy)){freezeSector(sx,sy);for(var t=0;t<300;t++){s.g++;if(!mine(x,y)&&(num(x,y)==0||t>200))break}}
  var st=[[x,y]],cnt=0,touched={};
  while(st.length&&cnt<30000){
   var p=st.pop(),px=p[0],py=p[1],pk=k(px,py);
   if(rev.has(pk)||flags.has(pk)||locked(px,py))continue;
   if(mine(px,py)){failSector(px,py);continue}
-  rev.add(pk);cnt++;touched[fl(px)+","+fl(py)]=[fl(px),fl(py)];
+  rev.add(pk);cnt++;var dt=region(Math.floor(px/RS),Math.floor(py/RS));if(dt&&!found.has(dt.key)&&inTown(dt,px,py)){found.add(dt.key);toast("Discovered "+dt.name+" ("+(dt.city?"city":"town")+")!");dirty=true}touched[fl(px)+","+fl(py)]=[fl(px),fl(py)];
   if(num(px,py)==0)for(var i=-1;i<=1;i++)for(var j=-1;j<=1;j++)if(i||j)st.push([px+i,py+j])}
  for(var tk in touched)checkSolved(touched[tk][0],touched[tk][1]);
  dirty=true}
@@ -123,8 +141,11 @@ function expire(){
  secs.forEach(function(s,kk){
   if(s.lock&&now>=s.lock){
    var p=kk.split(","),sx=+p[0],sy=+p[1];
-   for(var i=0;i<S;i++)for(var j=0;j<S;j++){var c=k(sx*S+i,sy*S+j);rev.delete(c);flags.delete(c)}
-   s.g++;s.lock=0;s.solved=false;dirty=true}})}
+   freezeSector(sx,sy);s.g++;
+   for(var i=0;i<S;i++)for(var j=0;j<S;j++){var x=sx*S+i,y=sy*S+j,c=k(x,y);
+    if(s.fz[j*S+i]===undefined)flags.delete(c);
+    if(rev.has(c)&&mine(x,y))rev.delete(c)}
+   s.lock=0;s.solved=false;dirty=true}})}
 function drawMine(cx,cy,r){
  ctx.strokeStyle=T.mine;ctx.lineWidth=Math.max(1,r/3);
  ctx.beginPath();ctx.moveTo(cx-r*1.4,cy);ctx.lineTo(cx+r*1.4,cy);ctx.moveTo(cx,cy-r*1.4);ctx.lineTo(cx,cy+r*1.4);
@@ -150,6 +171,8 @@ function setFace(st){
   else P([3,9,12,9,4,10,11,10,5,11,6,11,7,11,8,11,9,11,10,11])}}
 function draw(){
  expire();
+ var tn=Date.now();if(lastTick&&document.visibilityState==="visible"){var dt=tn-lastTick;if(dt>0&&dt<1500)pt+=dt}lastTick=tn;
+ var ps=Math.floor(pt/1000);if(ps!=lastPtSec){lastPtSec=ps;if(ps%10==0)dirty=true;if(setEl&&setEl.style.display=="block")ptEl.textContent=fmtT(ps)}
  var cs=26*zoom,now=Date.now();
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=T.face;ctx.fillRect(0,0,W,H);
  var x0=Math.floor(cam.x-W/2/cs)-1,x1=Math.ceil(cam.x+W/2/cs)+1,y0=Math.floor(cam.y-H/2/cs)-1,y1=Math.ceil(cam.y+H/2/cs)+1;
@@ -169,6 +192,13 @@ function draw(){
     ctx.fillStyle=T.lo;ctx.fillRect(sx,sy+cs-bw,cs,bw);ctx.fillRect(sx+cs-bw,sy,bw,cs)}
    else{ctx.fillStyle=T.hi;ctx.fillRect(sx,sy,cs-1,cs-1)}
    if(fg&&cs>7)drawFlag(sx,sy,cs)}}
+ var hx=(0-cam.x)*cs+W/2,hy=(0-cam.y)*cs+H/2;
+ if(cs>5&&hx>-cs&&hx<W&&hy>-cs&&hy<H){ctx.fillStyle="#e8d9a8";ctx.fillRect(hx+cs*.22,hy+cs*.45,cs*.56,cs*.38);ctx.fillStyle="#c0392b";ctx.beginPath();ctx.moveTo(hx+cs*.1,hy+cs*.48);ctx.lineTo(hx+cs*.5,hy+cs*.12);ctx.lineTo(hx+cs*.9,hy+cs*.48);ctx.fill();ctx.fillStyle="#6b4226";ctx.fillRect(hx+cs*.43,hy+cs*.6,cs*.14,cs*.23)}
+ if(marksOn){var rx0=Math.floor(x0/RS),rx1=Math.floor(x1/RS),ry0=Math.floor(y0/RS),ry1=Math.floor(y1/RS);
+ for(var ry=ry0;ry<=ry1;ry++)for(var rx=rx0;rx<=rx1;rx++){var tw=region(rx,ry);if(!tw||!found.has(tw.key))continue;
+  var tcx=(tw.cx+0.5-cam.x)*cs+W/2,tcy=(tw.cy+0.5-cam.y)*cs+H/2,tr=(tw.r+1)*cs,tcol=tw.city?"#ffd23f":"#4fd6c4";
+  ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=tcol;ctx.beginPath();ctx.arc(tcx,tcy,tr,0,7);ctx.stroke();ctx.setLineDash([]);
+  if(cs>=6){var tf=Math.max(11,Math.min(26,cs*0.7)),tl=tw.city?"CITY":"TOWN";ctx.font="bold "+tf+"px Arial,sans-serif";ctx.lineWidth=3;ctx.strokeStyle="#000";ctx.fillStyle=tcol;ctx.strokeText(tw.name,tcx,tcy);ctx.fillText(tw.name,tcx,tcy);ctx.font="bold "+Math.round(tf*0.6)+"px Arial,sans-serif";ctx.strokeText(tl,tcx,tcy+tf);ctx.fillText(tl,tcx,tcy+tf)}}}
  var a0=fl(x0),a1=fl(x1),b0=fl(y0),b1=fl(y1);
  ctx.strokeStyle=lineColor||T.sec;ctx.lineWidth=2;
  for(var by=b0;!lineOff&&by<=b1+1;by++){var yy=(by*S-cam.y)*cs+H/2;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke()}
@@ -193,13 +223,13 @@ function draw(){
 var lastSave=0;
 function save(){
  var n=Date.now();if(n-lastSave<2000)return;lastSave=n;dirty=false;
- try{var sa=[];secs.forEach(function(s,kk){sa.push([kk,s.g,s.lock,s.solved?1:0])});
-  localStorage.setItem(KEY,JSON.stringify({sa:sa,rev:Array.from(rev),fl:Array.from(flags),cam:cam,zoom:zoom,sc:solvedCount}))}catch(e){}}
+ try{var sa=[];secs.forEach(function(s,kk){sa.push([kk,s.g,s.lock,s.solved?1:0,s.fz])});
+  localStorage.setItem(KEY,JSON.stringify({sa:sa,rev:Array.from(rev),fl:Array.from(flags),cam:cam,zoom:zoom,sc:solvedCount,pt:pt,sd:seed,fd:Array.from(found)}))}catch(e){}}
 function load(){
  try{var d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){
-  d.sa.forEach(function(a){secs.set(a[0],{g:a[1],lock:a[2],solved:!!a[3]})});
-  rev=new Set(d.rev);flags=new Set(d.fl);cam=d.cam;zoom=d.zoom;solvedCount=d.sc||0}}catch(e){}
- try{var p=JSON.parse(localStorage.getItem(PKEY)||"null");if(p){theme=TH[p.t]?p.t:"classic";hudOff=!!p.h;barOff=!!p.b;lineOff=!!p.o;coordsOff=!!p.k;frameOff=!!p.f;lineColor=p.c||null}}catch(e){}}
+  d.sa.forEach(function(a){secs.set(a[0],{g:a[1],lock:a[2],solved:!!a[3],fz:a[4]||null})});
+  rev=new Set(d.rev);flags=new Set(d.fl);cam=d.cam;zoom=d.zoom;solvedCount=d.sc||0;pt=d.pt||0;if(typeof d.sd==="number"){seed=d.sd;hasSave=true;found=new Set(d.fd||[])}}}catch(e){}
+ try{var p=JSON.parse(localStorage.getItem(PKEY)||"null");if(p){theme=TH[p.t]?p.t:"classic";hudOff=!!p.h;barOff=!!p.b;lineOff=!!p.o;coordsOff=!!p.k;frameOff=!!p.f;lineColor=p.c||null;marksOn=!!p.mk}}catch(e){}}
 function resize(){dpr=window.devicePixelRatio||1;W=fld.clientWidth;H=fld.clientHeight;cv.width=W*dpr;cv.height=H*dpr}
 addEventListener("resize",resize);
 var ptrs=new Map(),moved=false,pinched=false,pd=0,pm=null;
@@ -242,7 +272,7 @@ bD.onclick=function(){setMode("dig")};bF.onclick=function(){setMode("flag")};
 var setEl=document.getElementById("set");
 function refreshSet(){
  var q=function(id,on){document.getElementById(id).className="btn"+(on?" on":"")};
- q("sClassic",theme=="classic");q("sDark",theme=="dark");q("sDig",mode=="dig");q("sFlag",mode=="flag");q("sHud",!hudOff);q("sBar",!barOff);q("sLine",!lineOff);q("sCoords",!coordsOff);q("sInf",theme=="infinite");colorSel()}
+ q("sClassic",theme=="classic");q("sDark",theme=="dark");q("sDig",mode=="dig");q("sFlag",mode=="flag");q("sHud",!hudOff);q("sBar",!barOff);q("sLine",!lineOff);q("sCoords",!coordsOff);q("sInf",theme=="infinite");q("sMarks",marksOn);document.getElementById("seedv").textContent=String(seed>>>0);colorSel();ptEl.textContent=fmtT(Math.floor(pt/1000))}
 function on(id,fn){document.getElementById(id).onclick=function(){if(sup){sup=false;return}fn();refreshSet()}}
 document.getElementById("bSet").onclick=function(){refreshSet();setEl.style.display="block"};
 document.getElementById("sOk").onclick=function(){setEl.style.display="none"};
@@ -253,11 +283,11 @@ document.getElementById("face").onclick=function(){cam={x:0.5,y:0.5};dirty=true}
 var mn=document.getElementById("mNew"),armed=0;
 mn.onclick=function(){
  if(!armed){armed=1;mn.textContent="Really?";setTimeout(function(){armed=0;mn.textContent="Game"},2500);return}
- rev.clear();flags.clear();secs.clear();solvedCount=0;cam={x:0.5,y:0.5};zoom=1;armed=0;mn.textContent="Game";lastSave=0;dirty=true;save()};
+ newWorld();armed=0;mn.textContent="Game";lastSave=0;dirty=true;save()};
 var hint=document.getElementById("hint");
 document.getElementById("ok").onclick=function(){hint.style.display="none"};
 document.getElementById("mHelp").onclick=function(){hint.style.display="block"};
-on("sInf",function(){theme="infinite";applyPrefs()});
+on("sInf",function(){theme="infinite";applyPrefs()});on("sMarks",function(){marksOn=!marksOn;applyPrefs()});
 on("sCoords",function(){coordsOff=!coordsOff;applyPrefs()});
 var SWC={cDef:null,c1:"#2f6bff",c2:"#e8445f",c3:"#2ecc71",c4:"#ffd23f"};
 Object.keys(SWC).forEach(function(id){on(id,function(){lineColor=SWC[id];applyPrefs()})});
@@ -306,7 +336,8 @@ var HELP={
  sHud:{t:"Title bar & menu",d:"The blue title bar and the Game / Help menu. Hide them to give the board more room.",a:{title:1},b:{title:0},la:"Shown",lb:"Hidden"},
  sBar:{t:"Bottom bar",d:"The Dig and Flag buttons. Hide them if you would rather long-press to flag.",a:{bar:1},b:{bar:0},la:"Shown",lb:"Hidden"},
  sCoords:{t:"Coordinates",d:"The x, y position box at the bottom. Hide it to free up the strip.",a:{coords:1},b:{coords:0},la:"Shown",lb:"Hidden"},
- sLine:{t:"Sector outline",d:"The coloured lines marking each 16 x 16 sector, so you can see where a lock would cover.",a:{outline:1},b:{outline:0},la:"Shown",lb:"Hidden"},
+ sLine:{t:"Sector outline",d:"The coloured lines marking each 8 x 8 sector, so you can see where a lock would cover.",a:{outline:1},b:{outline:0},la:"Shown",lb:"Hidden"},
+ sMarks:{t:"Mark discovered places",d:"Draws a dashed ring and name around towns and cities you have already discovered. Off by default."},
  sClassic:{t:"Classic theme",d:"Grey Windows 98 look.",a:{theme:"classic"}},
  sDark:{t:"Dark theme",d:"Charcoal version of the Win98 look.",a:{theme:"dark"}},
  sInf:{t:"Flat theme",d:"Flat dark cells with crimson flags, like a phone Minesweeper app.",a:{theme:"infinite"}},
@@ -331,7 +362,43 @@ Object.keys(HELP).forEach(function(id){var el=document.getElementById(id);
  el.addEventListener("pointerdown",function(){clearTimeout(holdT);holdT=setTimeout(function(){showTip(id)},450)});
  ["pointerup","pointercancel","pointerleave"].forEach(function(ev){el.addEventListener(ev,hideTip)})});
 setEl.addEventListener("contextmenu",function(e){e.preventDefault()});
-load();applyPrefs();resize();requestAnimationFrame(draw);
+var ptEl=document.getElementById("ptime");
+function fmtT(t){var h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;return h+":"+("0"+m).slice(-2)+":"+("0"+c).slice(-2)}
+addEventListener("pagehide",function(){lastSave=0;dirty=true;save()});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible"){lastSave=0;dirty=true;save()}});
+var RS=40,townC=new Map();
+var NA=["Brook","Stone","Oak","Frost","Ash","Iron","Red","Pine","Lake","Moss","Sun","Wolf","Crow","Gold","Fern","Hawk"],NB=["vale","ton","burg","haven","field","ford","wick","mere","ridge","stead","port","hollow"];
+function region(rx,ry){
+ var kk=rx+","+ry,t=townC.get(kk);if(t!==undefined)return t;
+ var h=hash(rx*7919+13,ry*104729+7,977);t=null;
+ if(h<0.34){var city=h<0.07,r=city?9+Math.floor(hash(rx,ry,978)*4):4+Math.floor(hash(rx,ry,979)*3),m=r+2;
+  t={key:kk,city:city,r:r,cx:rx*RS+m+Math.floor(hash(rx,ry,980)*(RS-2*m)),cy:ry*RS+m+Math.floor(hash(rx,ry,981)*(RS-2*m)),
+   name:NA[Math.floor(hash(rx,ry,984)*NA.length)]+NB[Math.floor(hash(rx,ry,985)*NB.length)]}}
+ townC.set(kk,t);return t}
+function inTown(t,x,y){var dx=x-t.cx,dy=y-t.cy,rr=t.r+(hash(x,y,983)*2-1)*1.2;return dx*dx+dy*dy<=rr*rr}
+function newWorld(){seed=(Math.random()*4294967296)|0;townC.clear();found.clear();rev.clear();flags.clear();secs.clear();solvedCount=0;pt=0;lastPtSec=-1;cam={x:0.5,y:0.5};zoom=1;dig(0,0);dirty=true}
+var tpEl=document.getElementById("tp"),tpList=document.getElementById("tpList"),tpF="all";
+function nearPlaces(){
+ var out=[];found.forEach(function(kk){var q2=kk.split(","),t=region(+q2[0],+q2[1]);if(t)out.push({t:t,d:Math.round(Math.hypot(t.cx-cam.x,t.cy-cam.y))})});
+ out.sort(function(a,b){return a.d-b.d});return out}
+var toastT=0;
+function toast(m){var e=document.getElementById("toast");e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(function(){e.style.display="none"},3500)}
+function fillTp(){
+ var list=nearPlaces().filter(function(o){return tpF=="all"||(tpF=="city")===!!o.t.city});
+ tpList.innerHTML="";
+ var hb=document.createElement("button");hb.className="btn";
+ hb.innerHTML="<span>&#8962; Home <small>(0, 0)</small></span><span>"+Math.round(Math.hypot(cam.x-0.5,cam.y-0.5))+"</span>";
+ hb.onclick=function(){cam.x=0.5;cam.y=0.5;dirty=true;tpEl.style.display="none"};tpList.appendChild(hb);
+ list.forEach(function(o){var b=document.createElement("button");b.className="btn";
+  b.innerHTML="<span>"+(o.t.city?"&#9733; ":"&#9632; ")+o.t.name+" <small>("+o.t.cx+", "+o.t.cy+")</small></span><span>"+o.d+"</span>";
+  b.onclick=function(){cam.x=o.t.cx+0.5;cam.y=o.t.cy+0.5;dirty=true;tpEl.style.display="none"};tpList.appendChild(b)});
+ if(!found.size){var em=document.createElement("div");em.style.cssText="padding:8px;font-size:13px";em.textContent="No towns or cities discovered yet. Explore to find them!";tpList.appendChild(em)}
+ [["tpAll","all"],["tpTown","town"],["tpCity","city"]].forEach(function(a){document.getElementById(a[0]).className="btn"+(tpF==a[1]?" on":"")})}
+document.getElementById("bTown").onclick=function(){tpEl.style.display="block";fillTp()};
+document.getElementById("tpClose").onclick=function(){tpEl.style.display="none"};
+
+[["tpAll","all"],["tpTown","town"],["tpCity","city"]].forEach(function(a){document.getElementById(a[0]).onclick=function(){tpF=a[1];fillTp()}});
+load();if(!hasSave)newWorld();applyPrefs();resize();requestAnimationFrame(draw);
 })();
 </script>
 </body>
